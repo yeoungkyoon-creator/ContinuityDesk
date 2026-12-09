@@ -219,15 +219,13 @@ function onHelperEvent(ev) {
     const code = mapKey(ev.code, process.platform, peer.os, config.data.features);
     if (code) peer.send({ t: 'uc_in', e: { k: 'key', code, down: ev.down } });
   } else if (ev.ev === 'rel') {
-    // 윈도우 도우미는 실제 픽셀 단위 → 포인트로 환산 (고해상도 화면에서 너무 빨라지지 않게)
-    let dx = ev.dx, dy = ev.dy;
-    if (process.platform === 'win32' && uc.entry) {
-      const s = screen.getDisplayNearestPoint(uc.entry).scaleFactor || 1;
-      uc.fx = (uc.fx || 0) + dx / s; uc.fy = (uc.fy || 0) + dy / s;
-      dx = Math.trunc(uc.fx); dy = Math.trunc(uc.fy);
-      uc.fx -= dx; uc.fy -= dy;
-      if (!dx && !dy) return;
-    }
+    // 마우스 속도 배수 적용 (+ 윈도우 도우미는 실제 픽셀 단위라 포인트로 환산)
+    let sp = Number(config.data.features.mouseSpeed) || 1;
+    if (process.platform === 'win32' && uc.entry) sp /= (screen.getDisplayNearestPoint(uc.entry).scaleFactor || 1);
+    uc.fx = (uc.fx || 0) + ev.dx * sp; uc.fy = (uc.fy || 0) + ev.dy * sp;
+    const dx = Math.trunc(uc.fx), dy = Math.trunc(uc.fy);
+    uc.fx -= dx; uc.fy -= dy;
+    if (!dx && !dy) return;
     peer.send({ t: 'uc_in', e: { k: 'rel', dx, dy } });
   } else if (ev.ev === 'btn') {
     peer.send({ t: 'uc_in', e: { k: 'btn', b: ev.b, down: ev.down } });

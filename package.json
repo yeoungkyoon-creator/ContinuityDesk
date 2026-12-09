@@ -1,7 +1,7 @@
 {
   "name": "continuitydesk",
   "productName": "ContinuityDesk",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "여러 컴퓨터를 하나처럼 — 화면 공유(4K/HDR), 가상화면, 유니버설 컨트롤, 파일 전송",
   "main": "src/main.js",
   "author": "yeoungkyoon-creator",

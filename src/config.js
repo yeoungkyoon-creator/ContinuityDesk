@@ -20,6 +20,7 @@ const DEFAULTS = {
     rightCmdHangul: true,    // 오른쪽 ⌘ = 한/영
     audio: true,             // 소리 전송 (윈도우 호스트)
     edgeDelay: 0,            // 가장자리 머무름(ms) — 실수로 넘어가는 것 방지
+    mouseSpeed: 1.5,         // 유니버설 컨트롤로 넘어갔을 때 마우스 속도 배수
     autoStart: true          // 컴퓨터를 켜면 자동 실행 → 항상 연결 유지
   },
   quality: {

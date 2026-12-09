@@ -17,7 +17,7 @@ const sig = (kind, data) => dl.send('signal', sid, 'host', kind, data);
     mandatory: {
       chromeMediaSource: 'desktop', chromeMediaSourceId: cfg.sourceId,
       maxWidth: w, maxHeight: h, minWidth: Math.min(w, 640), minHeight: Math.min(h, 360),
-      maxFrameRate: fps, minFrameRate: Math.min(fps, 30)
+      maxFrameRate: fps, minFrameRate: Math.min(fps, 50)
     }
   };
   let stream;
@@ -29,7 +29,7 @@ const sig = (kind, data) => dl.send('signal', sid, 'host', kind, data);
   }
   const track = stream.getVideoTracks()[0];
   // 'text' = 문서·글자용 화면공유 모드: 바뀐 글자를 빨리 선명하게 다듬음
-  track.contentHint = q.mode === 'motion' ? 'motion' : 'text';
+  track.contentHint = q.mode === 'motion' ? 'motion' : 'detail';
   track.onended = () => window.close();
 
   const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });
@@ -50,7 +50,8 @@ const sig = (kind, data) => dl.send('signal', sid, 'host', kind, data);
       if (m.kind === 'answer') {
         await pc.setRemoteDescription({ type: 'answer', sdp: m.data });
         const p = tr.sender.getParameters();
-        p.degradationPreference = q.mode === 'motion' ? 'maintain-framerate' : 'maintain-resolution';
+        // 선명 모드도 프레임을 지나치게 떨어뜨리지 않도록 'balanced' (커서가 끊기지 않게)
+        p.degradationPreference = q.mode === 'motion' ? 'maintain-framerate' : 'balanced';
         if (p.encodings && p.encodings[0]) {
           p.encodings[0].maxBitrate = q.bitrate * 1e6;
           p.encodings[0].maxFramerate = fps;
