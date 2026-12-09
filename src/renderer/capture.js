@@ -28,7 +28,8 @@ const sig = (kind, data) => dl.send('signal', sid, 'host', kind, data);
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video });
   }
   const track = stream.getVideoTracks()[0];
-  track.contentHint = q.mode === 'motion' ? 'motion' : 'detail';
+  // 'text' = 문서·글자용 화면공유 모드: 바뀐 글자를 빨리 선명하게 다듬음
+  track.contentHint = q.mode === 'motion' ? 'motion' : 'text';
   track.onended = () => window.close();
 
   const pc = new RTCPeerConnection({ iceServers: [], bundlePolicy: 'max-bundle' });

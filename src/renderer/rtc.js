@@ -56,7 +56,7 @@ window.RTC = (() => {
         if (m) rtpmap[m[1]] = m[2].toLowerCase();
       }
       const media = Object.keys(rtpmap).filter((pt) => !['rtx', 'red', 'ulpfec', 'flexfec-03'].includes(rtpmap[pt]));
-      const extra = `x-google-start-bitrate=${startKbps};x-google-min-bitrate=2000;x-google-max-bitrate=${maxKbps}`;
+      const extra = `x-google-start-bitrate=${startKbps};x-google-min-bitrate=5000;x-google-max-bitrate=${maxKbps}`;
       const hasFmtp = new Set();
       let out = lines.map((l) => {
         const m = l.match(/^a=fmtp:(\d+) (.*)$/);
