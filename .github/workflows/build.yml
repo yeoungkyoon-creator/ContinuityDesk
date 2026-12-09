@@ -35,6 +35,19 @@ jobs:
           path: |
             dist/*.dmg
             dist/*.zip
+      - name: 릴리스(latest)에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ContinuityDesk 최신 빌드
+          prerelease: false
+          make_latest: true
+          body: |
+            - 맥(애플 실리콘): ContinuityDesk-mac-arm64.dmg
+            - 맥(인텔): ContinuityDesk-mac-x64.dmg
+            - 윈도우(일반 PC): ContinuityDesk-Setup-x64.exe
+            - 서피스(ARM64): ContinuityDesk-Setup-arm64.exe
+          files: dist/*.dmg
 
   windows:
     runs-on: windows-latest
@@ -59,23 +72,16 @@ jobs:
         with:
           name: ContinuityDesk-windows
           path: dist/*.exe
-
-  release:
-    needs: [mac, windows]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: out, merge-multiple: true }
-      - name: 최신 빌드를 'latest' 릴리스로 올리기
+      - name: 릴리스(latest)에 올리기
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
           name: ContinuityDesk 최신 빌드
-          prerelease: true
+          prerelease: false
           make_latest: true
           body: |
             - 맥(애플 실리콘): ContinuityDesk-mac-arm64.dmg
             - 맥(인텔): ContinuityDesk-mac-x64.dmg
             - 윈도우(일반 PC): ContinuityDesk-Setup-x64.exe
             - 서피스(ARM64): ContinuityDesk-Setup-arm64.exe
-          files: out/*
+          files: dist/*.exe
