@@ -18,8 +18,9 @@ window.RTC = (() => {
       const main = q.codec === 'vp9' && q.hdr ? ['vp9-2', 'vp9'] : [q.codec];
       return [...main, 'h264', 'vp8'];
     }
-    if (q.hdr) return ['vp9-2', 'av1', 'h265', 'vp9', 'h264', 'vp8'];
-    return ['h265', 'av1', 'h264', 'vp9', 'vp8'];
+    // 자동: 가장 안정적인 H.264 우선 (H.265는 크롬에서 아직 시험 기능이라 자동에서 제외)
+    if (q.hdr) return ['vp9-2', 'av1', 'h264', 'vp9', 'vp8'];
+    return ['h264', 'vp9', 'av1', 'vp8'];
   }
 
   function setCodecPrefs(transceiver, q) {
@@ -44,7 +45,7 @@ window.RTC = (() => {
   // 같은 네트워크(LAN)에서는 처음부터 높은 전송량으로 시작
   function mungeSdp(sdp, q) {
     const maxKbps = Math.round((q.bitrate || 40) * 1000);
-    const startKbps = Math.min(maxKbps, 25000);
+    const startKbps = Math.min(maxKbps, 8000); // 처음엔 낮게 시작해 손실 방지, 네트워크가 받쳐주면 자동으로 올라감
     const sections = sdp.split(/(?=^m=)/m);
     return sections.map((sec) => {
       if (!sec.startsWith('m=video')) return sec;

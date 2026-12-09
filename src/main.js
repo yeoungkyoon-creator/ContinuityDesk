@@ -15,8 +15,6 @@ const { mapKey } = require('./keymap');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 
 // 화면 캡처·코덱 관련 크롬 기능
-app.commandLine.appendSwitch('enable-features', 'PlatformHEVCEncoderSupport,WebRtcAllowH265Send,WebRtcAllowH265Receive');
-app.commandLine.appendSwitch('force-fieldtrials', 'WebRTC-Video-H26xPacketBuffer/Enabled/');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 
