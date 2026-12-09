@@ -23,7 +23,7 @@ const DEFAULTS = {
     autoStart: true          // 컴퓨터를 켜면 자동 실행 → 항상 연결 유지
   },
   quality: {
-    resolution: '4k',        // 1080p | 1440p | 4k | native
+    resolution: '1440p',     // 1080p | 1440p | 4k | native
     fps: 60,                 // 30 | 60 | 120 | 144
     bitrate: 40,             // Mbps
     codec: 'auto',           // auto | h264 | h265 | av1 | vp9
@@ -52,6 +52,15 @@ class Config {
     this.data = deepMerge(DEFAULTS, saved);
     if (!this.data.id) this.data.id = crypto.randomUUID();
     if (!this.data.name) this.data.name = os.hostname().replace(/\.local$/, '');
+    // 0.1.1 업데이트: 화면 깨짐 대책 — 기존 설정도 안정적인 값으로 한 번 바꿔 줌
+    if ((this.data.settingsVersion || 0) < 2) {
+      this.data.quality.codec = 'auto';
+      this.data.quality.hdr = false;
+      this.data.quality.mode = 'detail';
+      if (this.data.quality.resolution === '4k') this.data.quality.resolution = '1440p';
+      if (this.data.quality.fps > 60) this.data.quality.fps = 60;
+      this.data.settingsVersion = 2;
+    }
     if (!this.data.pin) this.data.pin = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
     this.save();
   }
