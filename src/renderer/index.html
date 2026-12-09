@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+  <title>ContinuityDesk</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="side">
+    <div class="brand"><span class="logo">◆</span> ContinuityDesk</div>
+    <nav>
+      <button class="tab active" data-tab="devices">🖥️ 기기</button>
+      <button class="tab" data-tab="layout">🧩 화면 배치</button>
+      <button class="tab" data-tab="features">⚙️ 기능</button>
+      <button class="tab" data-tab="quality">✨ 화질</button>
+      <button class="tab" data-tab="transfers">📁 파일</button>
+      <button class="tab" data-tab="about">🔐 권한·정보</button>
+    </nav>
+    <div class="status" id="ucStatus"></div>
+  </aside>
+
+  <main>
+    <!-- 기기 -->
+    <section id="tab-devices" class="page active">
+      <h1>기기</h1>
+      <div class="card me">
+        <div>
+          <div class="me-name"><span id="meName"></span> <button class="link" id="renameBtn">이름 바꾸기</button></div>
+          <div class="muted" id="meAddr"></div>
+        </div>
+        <div class="pin">
+          <div class="muted">이 컴퓨터의 PIN</div>
+          <div class="pin-num" id="mePin"></div>
+          <button class="link" id="newPinBtn">새 PIN</button>
+        </div>
+      </div>
+
+      <div class="row-head">
+        <h2>같은 네트워크의 컴퓨터</h2>
+        <form id="manualForm" class="manual">
+          <input id="manualAddr" placeholder="IP 주소로 연결 (예: 192.168.0.12)" />
+          <button type="submit">연결</button>
+        </form>
+      </div>
+      <div id="deviceList" class="devices"></div>
+      <p class="hint">다른 컴퓨터에도 ContinuityDesk를 켜 두면 자동으로 나타납니다. 처음 연결할 때만 상대 화면의 PIN을 입력하면 됩니다.
+        파일을 기기 카드 위로 끌어다 놓으면 바로 보내집니다.</p>
+    </section>
+
+    <!-- 화면 배치 -->
+    <section id="tab-layout" class="page">
+      <h1>화면 배치</h1>
+      <p class="muted">실제 책상 위 위치대로 화면을 끌어서 붙이세요. 마우스를 화면 가장자리로 밀면 붙어 있는 컴퓨터로 넘어갑니다.</p>
+      <div id="layoutArea" class="layout-area"></div>
+      <div class="layout-actions">
+        <button id="layoutReset" class="secondary">자동 배치로 되돌리기</button>
+        <span class="muted">연결된 기기만 표시됩니다. 배치는 연결된 모든 컴퓨터에 똑같이 저장됩니다.</span>
+      </div>
+    </section>
+
+    <!-- 기능 -->
+    <section id="tab-features" class="page">
+      <h1>기능</h1>
+      <div class="card list">
+        <label class="sw"><input type="checkbox" data-f="universalControl" /><span></span>
+          <div><b>유니버설 컨트롤</b><div class="muted">마우스를 화면 끝으로 밀면 옆 컴퓨터로 넘어가고, 키보드도 따라갑니다. 되돌리기: Ctrl+Alt+K (맥: Control+Option+K)</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="clipboard" /><span></span>
+          <div><b>클립보드 공유</b><div class="muted">한 컴퓨터에서 복사한 글자를 다른 컴퓨터에서 붙여넣기</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="acceptFiles" /><span></span>
+          <div><b>파일 받기</b><div class="muted">받은 파일은 다운로드/ContinuityDesk 폴더에 저장됩니다</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="swapCmdCtrl" /><span></span>
+          <div><b>맥 ⌘ ↔ 윈도우 Ctrl 자동 교체</b><div class="muted">맥 키보드로 ⌘C를 누르면 윈도우에서 Ctrl+C로 동작</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="rightCmdHangul" /><span></span>
+          <div><b>오른쪽 ⌘ = 한/영, 오른쪽 ⌥ = 한자</b><div class="muted">맥 키보드로 윈도우를 조작할 때. 윈도우 한/영 키는 맥에서 입력 소스 전환(Control+Space)</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="audio" /><span></span>
+          <div><b>소리 전송</b><div class="muted">윈도우 화면을 볼 때 소리도 함께 (맥 화면은 현재 소리 미지원)</div></div></label>
+        <label class="sw"><input type="checkbox" data-f="autoStart" /><span></span>
+          <div><b>컴퓨터를 켤 때 자동 실행</b></div></label>
+        <div class="field">
+          <div><b>가장자리 머무름</b><div class="muted">화면 끝에 잠깐 머물러야 넘어가게 해서 실수로 넘어가는 것을 막습니다</div></div>
+          <select data-f="edgeDelay">
+            <option value="0">바로 넘어감</option>
+            <option value="150">0.15초</option>
+            <option value="300">0.3초</option>
+            <option value="600">0.6초</option>
+          </select>
+        </div>
+      </div>
+
+      <h2>가상화면 (확장 모니터)</h2>
+      <div class="card">
+        <p>기기 카드의 <b>확장 모니터로 쓰기</b>를 누르면, 상대 컴퓨터에 보이지 않는 모니터를 하나 만들고 그 화면을 이 컴퓨터에 전체 화면으로 띄웁니다.
+          예: 서피스에서 맥의 <b>확장 모니터로 쓰기</b> → 서피스가 맥의 두 번째 모니터가 됩니다.</p>
+        <ul class="muted">
+          <li><b>맥</b>: 추가 설치 없이 바로 됩니다.</li>
+          <li><b>윈도우·서피스</b>: 가상 디스플레이 드라이버(무료, 오픈소스)를 한 번 설치해야 합니다.</li>
+        </ul>
+        <button id="vddBtn" class="secondary">윈도우 가상 디스플레이 드라이버 내려받기</button>
+      </div>
+    </section>
+
+    <!-- 화질 -->
+    <section id="tab-quality" class="page">
+      <h1>화질</h1>
+      <p class="muted">이 컴퓨터에서 다른 컴퓨터 화면을 볼 때 적용됩니다.</p>
+      <div class="card list">
+        <div class="field"><b>해상도</b>
+          <select data-q="resolution">
+            <option value="1080p">1080p (1920×1080)</option>
+            <option value="1440p">1440p (2560×1440)</option>
+            <option value="4k">4K (3840×2160)</option>
+            <option value="native">원본 그대로</option>
+          </select></div>
+        <div class="field"><b>프레임</b>
+          <select data-q="fps">
+            <option value="30">30 FPS</option>
+            <option value="60">60 FPS</option>
+            <option value="120">120 FPS</option>
+            <option value="144">144 FPS</option>
+          </select></div>
+        <div class="field"><b>최대 전송량</b>
+          <div class="range"><input type="range" min="5" max="150" step="5" data-q="bitrate" /><span id="bitrateVal"></span></div></div>
+        <div class="field"><b>코덱</b>
+          <select data-q="codec">
+            <option value="auto">자동 (가장 좋은 것)</option>
+            <option value="h265">H.265 / HEVC</option>
+            <option value="av1">AV1</option>
+            <option value="h264">H.264 (호환성 최고)</option>
+            <option value="vp9">VP9</option>
+          </select></div>
+        <div class="field"><b>모드</b>
+          <select data-q="mode">
+            <option value="detail">선명하게 (문서·글자)</option>
+            <option value="motion">부드럽게 (영상·게임)</option>
+          </select></div>
+        <label class="sw"><input type="checkbox" data-q="hdr" /><span></span>
+          <div><b>HDR (10비트 색)</b><div class="muted">10비트 코덱(AV1·VP9 프로파일2·HEVC Main10)을 우선 사용합니다. 양쪽 기기와 그래픽 칩이 지원할 때만 적용되고, 안 되면 일반 화질로 자동 전환됩니다.</div></div></label>
+      </div>
+      <p class="hint">4K 60FPS는 유선랜이나 5GHz 와이파이를 권장합니다. 화면이 끊기면 전송량이나 해상도를 낮추세요.</p>
+    </section>
+
+    <!-- 파일 -->
+    <section id="tab-transfers" class="page">
+      <h1>파일 전송</h1>
+      <p class="muted">받은 파일 위치: <a href="#" id="recvDir"></a></p>
+      <div id="transferList" class="transfers"></div>
+    </section>
+
+    <!-- 권한·정보 -->
+    <section id="tab-about" class="page">
+      <h1>권한·정보</h1>
+      <div class="card list" id="permList"></div>
+      <div class="card">
+        <p><b>ContinuityDesk 0.1.0</b> — 같은 공유기(와이파이·유선랜)에 연결된 맥·윈도우·서피스(ARM64)를 하나처럼 씁니다.</p>
+        <p class="muted">연결은 같은 네트워크 안에서 기기끼리 직접 이뤄지며, 외부 서버를 거치지 않습니다. 사용 포트: TCP 47800 (윈도우 방화벽 허용 창이 뜨면 "허용"을 누르세요).</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- PIN 입력 -->
+  <div class="modal" id="pinModal" hidden>
+    <div class="modal-box">
+      <h2>PIN 입력</h2>
+      <p id="pinText"></p>
+      <input id="pinInput" maxlength="6" inputmode="numeric" placeholder="000000" />
+      <div class="modal-actions">
+        <button class="secondary" id="pinCancel">취소</button>
+        <button id="pinOk">연결</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,78 @@
+name: Build ContinuityDesk
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 입력 도우미 빌드 (Swift, 애플 실리콘 + 인텔)
+        run: |
+          mkdir -p native/build/mac
+          cd native/mac
+          swiftc -O -target arm64-apple-macos12 -import-objc-header VirtualDisplay.h main.swift -o /tmp/h-arm64
+          swiftc -O -target x86_64-apple-macos12 -import-objc-header VirtualDisplay.h main.swift -o /tmp/h-x64
+          lipo -create /tmp/h-arm64 /tmp/h-x64 -output ../build/mac/ContinuityDeskHelper
+          codesign --force --sign - ../build/mac/ContinuityDeskHelper
+          file ../build/mac/ContinuityDeskHelper
+      - run: npm install
+      - run: npx electron-builder --mac --arm64 --x64 --publish never
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContinuityDesk-mac
+          path: |
+            dist/*.dmg
+            dist/*.zip
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: 입력 도우미 빌드 (C#, x64·ARM64 공용)
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force native/build/win | Out-Null
+          $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $csc /nologo /optimize+ /target:exe /platform:anycpu /out:native/build/win/ContinuityDeskHelper.exe `
+            /r:System.Web.Extensions.dll native/win/ContinuityDeskHelper.cs
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Copy-Item native/win/ContinuityDeskHelper.exe.config native/build/win/ -ErrorAction SilentlyContinue
+      - run: npm install
+      - run: npx electron-builder --win --x64 --arm64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ContinuityDesk-windows
+          path: dist/*.exe
+
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - name: 최신 빌드를 'latest' 릴리스로 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: ContinuityDesk 최신 빌드
+          prerelease: true
+          make_latest: true
+          body: |
+            - 맥(애플 실리콘): ContinuityDesk-mac-arm64.dmg
+            - 맥(인텔): ContinuityDesk-mac-x64.dmg
+            - 윈도우(일반 PC): ContinuityDesk-Setup-x64.exe
+            - 서피스(ARM64): ContinuityDesk-Setup-arm64.exe
+          files: out/*
