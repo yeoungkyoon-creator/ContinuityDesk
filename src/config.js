@@ -8,7 +8,8 @@ const DEFAULTS = {
   id: '',
   name: '',
   pin: '',
-  trusted: {},          // 상대 기기 id -> 토큰 (한 번 PIN으로 연결하면 저장)
+  trusted: {},
+  lastAddr: {},         // 기기 id -> 마지막으로 연결된 주소          // 상대 기기 id -> 토큰 (한 번 PIN으로 연결하면 저장)
   layout: {},           // 기기 id -> {x, y, w, h}  (화면 배치, 단위: 포인트)
   layoutTs: 0,
   features: {
@@ -19,7 +20,7 @@ const DEFAULTS = {
     rightCmdHangul: true,    // 오른쪽 ⌘ = 한/영
     audio: true,             // 소리 전송 (윈도우 호스트)
     edgeDelay: 0,            // 가장자리 머무름(ms) — 실수로 넘어가는 것 방지
-    autoStart: false
+    autoStart: true          // 컴퓨터를 켜면 자동 실행 → 항상 연결 유지
   },
   quality: {
     resolution: '4k',        // 1080p | 1440p | 4k | native

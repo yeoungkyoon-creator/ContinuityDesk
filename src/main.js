@@ -1,7 +1,7 @@
 // ContinuityDesk — 메인 프로세스
 const {
   app, BrowserWindow, ipcMain, screen, desktopCapturer, clipboard, shell,
-  systemPreferences, dialog, globalShortcut, Notification, Tray, Menu, nativeImage
+  systemPreferences, dialog, globalShortcut, Notification, Tray, Menu, nativeImage, powerMonitor
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -786,6 +786,11 @@ app.whenReady().then(() => {
   screen.on('display-added', broadcastInfo);
   screen.on('display-removed', broadcastInfo);
   screen.on('display-metrics-changed', broadcastInfo);
+
+  // 잠자기에서 깨어나거나 네트워크가 바뀌면 바로 다시 연결
+  powerMonitor.on('resume', () => setTimeout(() => net.reconnectNow(), 2000));
+  powerMonitor.on('unlock-screen', () => net.reconnectNow());
+  if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: !!config.data.features.autoStart, openAsHidden: true });
 
   setInterval(ucPoll, 8);
   setInterval(clipPoll, 700);

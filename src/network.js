@@ -56,6 +56,49 @@ class Network extends EventEmitter {
   start() {
     this.listen(BASE_PORT, 0);
     this.bonjour = new Bonjour();
+    this.connecting = new Set();
+    this.lostAt = {};
+    // 연결 유지: 5초마다 끊긴 기기 다시 연결 + 살아 있는지 확인
+    this.keepTimer = setInterval(() => { this.heartbeat(); this.reconnectTick(); }, 5000);
+  }
+
+  // 15초 동안 응답이 없으면 끊긴 것으로 보고 정리 (잠자기·와이파이 끊김 대비)
+  heartbeat() {
+    const all = this.wss ? [...this.wss.clients] : [];
+    for (const p of this.peers.values()) if (!all.includes(p.ws)) all.push(p.ws);
+    for (const ws of all) {
+      if (ws.readyState !== WebSocket.OPEN) continue;
+      if (!ws._dlHooked) { ws._dlHooked = true; ws._dlMissed = 0; ws.on('pong', () => { ws._dlMissed = 0; }); }
+      if (++ws._dlMissed > 3) { ws.terminate(); continue; }
+      try { ws.ping(); } catch (_) {}
+    }
+  }
+
+  // 페어링된 기기 중 연결 안 된 기기에 다시 연결
+  reconnectTick() {
+    const now = Date.now();
+    const saved = this.me.lastAddr || {};
+    for (const id of Object.keys(this.me.trusted)) {
+      if (this.peers.has(id) || this.connecting.has(id)) { delete this.lostAt[id]; continue; }
+      if (!this.lostAt[id]) this.lostAt[id] = now;
+      // 동시 연결 방지: id가 작은 쪽이 먼저 걸고, 20초 넘게 안 붙으면 양쪽 모두 시도
+      if (this.me.id > id && now - this.lostAt[id] < 20000) continue;
+      const targets = [];
+      const d = this.discovered.get(id);
+      if (d) for (const a of d.addresses) targets.push({ host: a, port: d.port });
+      if (saved[id] && !targets.some((t) => t.host === saved[id].host)) {
+        targets.push({ host: saved[id].host, port: (d && d.port) || saved[id].port || BASE_PORT });
+      }
+      if (!targets.length) continue;
+      this.connecting.add(id);
+      this.dialAny(targets, id).catch(() => {}).finally(() => this.connecting.delete(id));
+    }
+  }
+
+  reconnectNow() {
+    for (const id of Object.keys(this.lostAt)) this.lostAt[id] = 1;
+    try { this.browser && this.browser.update(); } catch (_) {}
+    this.reconnectTick();
   }
 
   listen(port, attempt) {
@@ -129,6 +172,10 @@ class Network extends EventEmitter {
       targets = [{ host: h, port: Number(port || p || BASE_PORT) }];
     }
     if (knownId && this.peers.has(knownId)) return;
+    return this.dialAny(targets, knownId);
+  }
+
+  async dialAny(targets, knownId) {
     let lastErr;
     for (const t of targets) {
       try { await this.dial(t.host, t.port, knownId); return; } catch (e) { lastErr = e; }
@@ -140,6 +187,7 @@ class Network extends EventEmitter {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(`ws://${host}:${port}`, { perMessageDeflate: false, handshakeTimeout: 4000, maxPayload: 64 * 1024 * 1024 });
       let opened = false;
+      ws._dlPort = port;
       ws.once('open', () => {
         opened = true;
         const peer = new Peer(ws, true);
@@ -257,6 +305,13 @@ class Network extends EventEmitter {
     }
     peer.ready = true;
     this.peers.set(peer.id, peer);
+    // 마지막으로 연결된 주소 기억 (검색이 안 될 때도 다시 연결할 수 있게)
+    if ((peer.addr && !/^127\./.test(peer.addr)) || peer.outbound) {
+      this.me.lastAddr = this.me.lastAddr || {};
+      const prev = this.me.lastAddr[peer.id] || {};
+      this.me.lastAddr[peer.id] = { host: peer.addr, port: peer.outbound ? peer.ws._dlPort : prev.port };
+      this.config.save();
+    }
     this.emit('peer-up', peer);
     this.emit('changed');
   }
@@ -268,6 +323,7 @@ class Network extends EventEmitter {
 
   forget(id) {
     delete this.me.trusted[id];
+    if (this.me.lastAddr) delete this.me.lastAddr[id];
     this.config.save();
     this.disconnect(id);
   }
@@ -281,6 +337,7 @@ class Network extends EventEmitter {
     try { this.bonjour && this.bonjour.destroy(); } catch (_) {}
     try { this.wss && this.wss.close(); } catch (_) {}
     clearInterval(this.browseTimer);
+    clearInterval(this.keepTimer);
   }
 }
 
