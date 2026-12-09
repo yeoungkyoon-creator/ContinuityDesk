@@ -20,7 +20,15 @@ jobs:
         run: |
           mkdir -p native/build/mac
           cd native/mac
-          build() { swiftc -O -target $1-apple-macos12 -import-objc-header VirtualDisplay.h main.swift -o /tmp/h-$1 > /tmp/swift-$1.log 2>&1; r=$?; cat /tmp/swift-$1.log; if [ $r -ne 0 ]; then grep -E "error" /tmp/swift-$1.log | head -20 | sed 's/^/::error::/'; exit 1; fi; }
+          build() {
+            if swiftc -O -target $1-apple-macos12 -import-objc-header VirtualDisplay.h main.swift -o /tmp/h-$1 > /tmp/swift-$1.log 2>&1; then
+              cat /tmp/swift-$1.log
+            else
+              cat /tmp/swift-$1.log
+              grep -E "error" /tmp/swift-$1.log | head -20 | sed 's/^/::error::/'
+              exit 1
+            fi
+          }
           build arm64
           build x86_64
           lipo -create /tmp/h-arm64 /tmp/h-x86_64 -output ../build/mac/ContinuityDeskHelper
