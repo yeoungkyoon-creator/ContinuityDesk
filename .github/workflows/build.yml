@@ -25,7 +25,7 @@ jobs:
               cat /tmp/swift-$1.log
             else
               cat /tmp/swift-$1.log
-              grep -E "error" /tmp/swift-$1.log | head -20 | sed 's/^/::error::/'
+              grep -E "error" /tmp/swift-$1.log | head -40 | sed 's/^/::error::/'
               exit 1
             fi
           }

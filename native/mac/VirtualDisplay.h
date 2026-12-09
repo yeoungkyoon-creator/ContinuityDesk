@@ -3,6 +3,8 @@
 #import <Foundation/Foundation.h>
 #import <CoreGraphics/CoreGraphics.h>
 
+NS_ASSUME_NONNULL_BEGIN
+
 @class CGVirtualDisplayDescriptor;
 
 @interface CGVirtualDisplayMode : NSObject
@@ -33,6 +35,8 @@
 @property(nonatomic) unsigned int serialNum;
 @property(nonatomic) unsigned int productID;
 @property(nonatomic) unsigned int vendorID;
-@property(copy, nonatomic) void (^terminationHandler)(id, CGVirtualDisplay *);
+@property(copy, nonatomic, nullable) void (^terminationHandler)(id _Nullable, CGVirtualDisplay * _Nullable);
 - (instancetype)init;
 @end
+
+NS_ASSUME_NONNULL_END
