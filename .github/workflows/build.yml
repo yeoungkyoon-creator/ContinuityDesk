@@ -48,7 +48,7 @@ jobs:
           $csc = Get-ChildItem "$env:WINDIR\Microsoft.NET\Framework64" -Recurse -Filter csc.exe | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName
           Write-Host "csc: $csc"
           if (-not $csc) { Write-Host "::error::csc.exe not found"; exit 1 }
-          $out = & $csc /nologo /optimize+ /target:exe /platform:anycpu /codepage:65001 /out:native/build/win/ContinuityDeskHelper.exe /r:System.Web.Extensions.dll native/win/ContinuityDeskHelper.cs 2>&1
+          $out = & $csc /nologo /optimize+ /target:exe /platform:anycpu /codepage:65001 /out:native\build\win\ContinuityDeskHelper.exe /r:System.Web.Extensions.dll native\win\ContinuityDeskHelper.cs 2>&1
           $code = $LASTEXITCODE
           $out | ForEach-Object { Write-Host $_; if ("$_" -match "error") { Write-Host "::error::$_" } }
           if ($code -ne 0) { exit 1 }
