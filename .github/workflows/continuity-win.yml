@@ -1,0 +1,83 @@
+name: Continuity 윈도우 exe
+
+on:
+  push:
+    branches: [continuity-win]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  win-arm64:
+    runs-on: windows-11-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: arm64
+      - name: 부품 설치
+        shell: pwsh
+        run: |
+          python -c "import platform,sys; print(platform.machine(), sys.version)"
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller -r requirements.txt winotify
+          python -m pip install bleak
+          if ($LASTEXITCODE -ne 0) { Write-Host "::warning::bleak(블루투스) 설치 실패 — 와이파이만 사용"; $global:LASTEXITCODE = 0 }
+      - name: exe 만들기 (PyInstaller)
+        shell: pwsh
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name Continuity --icon icon.ico `
+            --add-data "ui.html;." --add-data "view.html;." --add-data "icon.ico;." `
+            --hidden-import plat_win --hidden-import plat_base --hidden-import ble_peer `
+            --collect-submodules zeroconf --collect-submodules winotify `
+            app.py
+          Get-ChildItem dist\Continuity | Select-Object Name, Length
+          if (-not (Test-Path dist\Continuity\Continuity.exe)) { Write-Host "::error::exe가 만들어지지 않았습니다"; exit 1 }
+      - name: exe 시험 실행 (설정 화면이 뜨는지)
+        shell: pwsh
+        run: |
+          $env:APPDATA = "$env:RUNNER_TEMP\appdata"
+          $p = Start-Process dist\Continuity\Continuity.exe -ArgumentList '--hidden' -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 30; $i++) {
+            Start-Sleep 1
+            try { $r = Invoke-WebRequest http://127.0.0.1:47830/api/state -UseBasicParsing -TimeoutSec 2; $ok = $true; break } catch {}
+          }
+          if ($ok) { Write-Host ($r.Content.Substring(0, [Math]::Min(400, $r.Content.Length))) }
+          $html = (Invoke-WebRequest http://127.0.0.1:47830/ -UseBasicParsing -TimeoutSec 3).Content
+          if ($html -notmatch 'Continuity') { $ok = $false }
+          # 두 번째 실행은 켜지지 않아야 함
+          $p2 = Start-Process dist\Continuity\Continuity.exe -ArgumentList '--hidden' -PassThru
+          Start-Sleep 8
+          $n = (Get-Process Continuity -ErrorAction SilentlyContinue).Count
+          Write-Host "켜진 Continuity 수: $n"
+          Get-Process Continuity -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { Write-Host "::error::exe를 실행했지만 설정 화면이 뜨지 않았습니다"; exit 1 }
+      - name: 설치 파일 만들기 (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            Invoke-WebRequest https://jrsoftware.org/download.php/is.exe -OutFile is.exe
+            Start-Process .\is.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/SP-' -Wait
+          }
+          $lang = "${env:ProgramFiles(x86)}\Inno Setup 6\Languages\Korean.isl"
+          if (-not (Test-Path $lang)) {
+            Invoke-WebRequest https://raw.githubusercontent.com/jrsoftware/issrc/main/Files/Languages/Unofficial/Korean.isl -OutFile $lang
+          }
+          & $iscc build_win\Continuity.iss
+          if ($LASTEXITCODE -ne 0) { Write-Host "::error::설치 파일 만들기 실패"; exit 1 }
+          Get-ChildItem out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Continuity-Setup-arm64
+          path: out/Continuity-Setup.exe
+      - name: 릴리스에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: continuity-win-latest
+          name: Continuity (윈도우 ARM64 설치 파일)
+          prerelease: true
+          files: out/Continuity-Setup.exe

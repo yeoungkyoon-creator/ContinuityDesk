@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Continuity 화면</title>
+<style>
+html, body { margin:0; height:100%; background:#0b0e13; color:#e6ebf2; font:14px -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; overflow:hidden; }
+#bar { position:fixed; top:0; left:0; right:0; height:40px; display:flex; align-items:center; gap:10px; padding:0 12px; background:rgba(16,22,30,.92); z-index:2; transition:opacity .2s; }
+#bar.dim { opacity:0; } #bar:hover { opacity:1; }
+#bar b { flex:1; }
+button { font:inherit; border:1px solid #3a4555; background:#1d2530; color:#e6ebf2; border-radius:8px; padding:6px 10px; cursor:pointer; }
+button.on { background:#2f6be0; border-color:#2f6be0; }
+#wrap { position:absolute; inset:40px 0 0 0; display:flex; align-items:center; justify-content:center; }
+body.monitor #wrap { inset:0; }
+body.monitor #bar { opacity:0; } body.monitor #bar:hover { opacity:1; }
+#screen { max-width:100%; max-height:100%; object-fit:contain; user-select:none; -webkit-user-drag:none; outline:none; }
+#msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; line-height:1.7; color:#9aa3b2; pointer-events:none; }
+</style>
+</head>
+<body>
+<div id="bar">
+  <b id="title">화면</b>
+  <button id="ctl" class="on" title="이 창 안에서 클릭·입력하면 그 기기를 조작">조작 켜짐</button>
+  <button id="fs">전체 화면</button>
+  <button id="close">닫기</button>
+</div>
+<div id="wrap"><img id="screen" alt="상대 기기 화면" tabindex="0"><div id="msg">화면을 받는 중…</div></div>
+<script>
+const q = new URLSearchParams(location.search);
+const peer = q.get('peer'), mode = q.get('mode') || 'view', display = +(q.get('display') || 0);
+if (mode === 'monitor') document.body.classList.add('monitor');
+const img = document.getElementById('screen'), msg = document.getElementById('msg');
+let control = true, gotFrame = false;
+// 새 화면이 올 때마다 받아서 바꿔 끼움 (모든 브라우저에서 동작)
+let frameNo = 0, lastUrl = null;
+async function frames() {
+  while (true) {
+    try {
+      const r = await fetch(`/next/${peer}?after=${frameNo}`, { cache:'no-store' });
+      if (r.status === 200) {
+        frameNo = +(r.headers.get('X-Frame') || frameNo + 1);
+        const url = URL.createObjectURL(await r.blob());
+        img.src = url;
+        if (lastUrl) URL.revokeObjectURL(lastUrl);
+        lastUrl = url;
+        if (!gotFrame) { gotFrame = true; msg.textContent = ''; }
+      }
+    } catch (e) { await new Promise(res => setTimeout(res, 1000)); }
+  }
+}
+frames();
+
+fetch('/api/state').then(r => r.json()).then(s => {
+  const p = (s.peers || []).find(p => p.id === peer);
+  const n = p ? p.name : '기기';
+  document.getElementById('title').textContent = mode === 'monitor' ? `${n}의 보조 모니터` : `${n} 화면`;
+  document.title = document.getElementById('title').textContent;
+  if (p && p.os === 'android' && mode === 'view') msg.innerHTML = '폰 화면에 뜬 <b>\'화면 공유 시작\'</b>을 눌러 주세요.<br>(처음 한 번, 그리고 폰을 다시 켰을 때)';
+});
+
+// 창이 열려 있다고 계속 알림 → 닫으면 상대가 화면 보내기를 멈춤
+async function alive() {
+  try {
+    const j = await (await fetch('/api/view/alive', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ peer }) })).json();
+    if (!j.connected) msg.textContent = '연결이 끊겼습니다. 다시 연결되면 화면이 이어집니다.';
+    if (mode === 'monitor' && j.connected && !j.monitor && gotFrame) window.close();
+  } catch (e) { msg.textContent = 'Continuity가 꺼져 있습니다.'; }
+}
+alive(); setInterval(alive, 2000);
+window.addEventListener('beforeunload', () => { if (mode !== 'monitor') navigator.sendBeacon && fetch('/api/view/stop', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ peer }), keepalive:true }); });
+
+document.getElementById('close').onclick = () => window.close();
+document.getElementById('fs').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+document.getElementById('ctl').onclick = (e) => { control = !control; e.target.classList.toggle('on', control); e.target.textContent = control ? '조작 켜짐' : '보기만'; };
+if (mode === 'monitor') setTimeout(() => { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); }, 600);
+
+// ── 입력 보내기 (Continuity 입력 패킷) ──
+let pending = [], flushT = null;
+function push(bytes) { pending.push(bytes); if (!flushT) flushT = setTimeout(flush, 16); }
+function flush() {
+  flushT = null; if (!pending.length) return;
+  const n = pending.reduce((a, b) => a + b.length, 0), out = new Uint8Array(n);
+  let o = 0; for (const b of pending) { out.set(b, o); o += b.length; } pending = [];
+  fetch('/api/viewinput', { method:'POST', headers:{ 'X-Peer': peer }, body: out });
+}
+function pkAbs(x, y) { const b = new Uint8Array(9), d = new DataView(b.buffer); b[0] = 10; d.setUint16(1, Math.round(x*65535), true); d.setUint16(3, Math.round(y*65535), true); d.setUint32(5, display, true); return b; }
+function pkBtn(btn, down) { return new Uint8Array([2, btn, down ? 1 : 0]); }
+function pkScroll(dx, dy) { const b = new Uint8Array(5), d = new DataView(b.buffer); b[0] = 3; d.setInt16(1, Math.max(-32768, Math.min(32767, Math.round(dx))), true); d.setInt16(3, Math.max(-32768, Math.min(32767, Math.round(dy))), true); return b; }
+function pkKey(code, down, flags) { const b = new Uint8Array(8), d = new DataView(b.buffer); b[0] = 4; d.setUint16(1, code, true); b[3] = down ? 1 : 0; d.setUint32(4, flags >>> 0, true); return b; }
+
+function pos(e) {
+  const r = img.getBoundingClientRect();
+  const iw = img.naturalWidth || r.width, ih = img.naturalHeight || r.height;
+  const k = Math.min(r.width / iw, r.height / ih), w = iw * k, h = ih * k;
+  const ox = r.left + (r.width - w) / 2, oy = r.top + (r.height - h) / 2;
+  return [Math.max(0, Math.min(1, (e.clientX - ox) / w)), Math.max(0, Math.min(1, (e.clientY - oy) / h))];
+}
+let lastMove = 0;
+img.addEventListener('pointermove', e => { if (!control) return; const now = performance.now(); if (now - lastMove < 25) return; lastMove = now; const [x, y] = pos(e); push(pkAbs(x, y)); });
+img.addEventListener('pointerdown', e => { if (!control) return; img.focus(); e.preventDefault(); img.setPointerCapture(e.pointerId); const [x, y] = pos(e); push(pkAbs(x, y)); push(pkBtn(e.button === 2 ? 2 : e.button === 1 ? 3 : 1, true)); });
+img.addEventListener('pointerup', e => { if (!control) return; e.preventDefault(); const [x, y] = pos(e); push(pkAbs(x, y)); push(pkBtn(e.button === 2 ? 2 : e.button === 1 ? 3 : 1, false)); });
+img.addEventListener('contextmenu', e => e.preventDefault());
+img.addEventListener('wheel', e => { if (!control) return; e.preventDefault(); const k = e.deltaMode === 1 ? 40 : 1; push(pkScroll(-e.deltaX * k, -e.deltaY * k)); }, { passive:false });
+
+// 키보드: 브라우저 키 이름 → 맥 키코드
+const CODE = { KeyA:0,KeyS:1,KeyD:2,KeyF:3,KeyH:4,KeyG:5,KeyZ:6,KeyX:7,KeyC:8,KeyV:9,KeyB:11,KeyQ:12,KeyW:13,KeyE:14,KeyR:15,KeyY:16,KeyT:17,
+ Digit1:18,Digit2:19,Digit3:20,Digit4:21,Digit6:22,Digit5:23,Equal:24,Digit9:25,Digit7:26,Minus:27,Digit8:28,Digit0:29,BracketRight:30,KeyO:31,KeyU:32,
+ BracketLeft:33,KeyI:34,KeyP:35,Enter:36,KeyL:37,KeyJ:38,Quote:39,KeyK:40,Semicolon:41,Backslash:42,Comma:43,Slash:44,KeyN:45,KeyM:46,Period:47,Tab:48,
+ Space:49,Backquote:50,Backspace:51,Escape:53,MetaRight:54,MetaLeft:55,ShiftLeft:56,CapsLock:57,AltLeft:58,ControlLeft:59,ShiftRight:60,AltRight:61,
+ ControlRight:62,Delete:117,Home:115,End:119,PageUp:116,PageDown:121,ArrowLeft:123,ArrowRight:124,ArrowDown:125,ArrowUp:126,Lang1:57,Lang2:57,NumpadEnter:76 };
+const isMac = navigator.platform.toUpperCase().includes('MAC');
+function flags(e) { let f = 0; if (e.shiftKey) f |= 0x20000; if (e.altKey) f |= 0x80000;
+  if (isMac) { if (e.ctrlKey) f |= 0x40000; if (e.metaKey) f |= 0x100000; } else { if (e.ctrlKey) f |= 0x100000; if (e.metaKey) f |= 0x40000; } return f; }
+function keyEv(e, down) {
+  if (!control) return;
+  let code = CODE[e.code];
+  if (!isMac && (e.code === 'ControlLeft' || e.code === 'ControlRight')) code = e.code === 'ControlLeft' ? 55 : 54;
+  if (!isMac && e.code === 'AltRight') code = 54;   // 오른쪽 Alt = 한/영
+  if (code === undefined) return;
+  e.preventDefault();
+  push(pkKey(code, down, flags(e)));
+}
+window.addEventListener('keydown', e => { if (e.isComposing) return; keyEv(e, true); });
+window.addEventListener('keyup', e => keyEv(e, false));
+</script>
+</body>
+</html>
